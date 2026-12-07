@@ -31,7 +31,7 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.url?.startsWith('/api/session')) {
-    const url = new URL(req.url, `http://localhost:${PORT}`);
+    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const sessionId = url.searchParams.get('sessionId') || 'default';
     const data = sessions.get(sessionId) || null;
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -59,7 +59,7 @@ function broadcastToViewers(sessionId, payload) {
 }
 
 wss.on('connection', (ws, req) => {
-  const reqUrl = new URL(req.url || '/', `http://localhost:${PORT}`);
+  const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const role = reqUrl.searchParams.get('role') || 'viewer';
   const sessionId = reqUrl.searchParams.get('sessionId') || 'default';
 
@@ -171,10 +171,18 @@ const heartbeat = setInterval(() => {
   }
 }, 30000);
 
+if (typeof heartbeat.unref === 'function') {
+  heartbeat.unref();
+}
+
 wss.on('close', () => {
   clearInterval(heartbeat);
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`AgentK WebSocket Backend listening on http://0.0.0.0:${PORT}`);
-});
+if (require.main === module) {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`AgentK WebSocket Backend listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+module.exports = server;
